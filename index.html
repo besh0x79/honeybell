@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HoneyBell</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%20width=%22256%22%20height=%22256%22%3E%3Ctitle%3EHoneyBell%3C/title%3E%3Cdefs%3E%3ClinearGradient%20id=%22hg%22%20x1=%220%22%20y1=%220%22%20x2=%221%22%20y2=%221%22%3E%3Cstop%20offset=%220%22%20stop-color=%22%23ffd25e%22/%3E%3Cstop%20offset=%22.55%22%20stop-color=%22%23f5a623%22/%3E%3Cstop%20offset=%221%22%20stop-color=%22%23c47a0c%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath%20d=%22M32%204%2056.25%2018v28L32%2060%207.75%2046V18z%22%20fill=%22url%28%23hg%29%22%20stroke=%22url%28%23hg%29%22%20stroke-width=%224%22%20stroke-linejoin=%22round%22/%3E%3Cg%20fill=%22%2317110a%22%3E%3Cpath%20d=%22M32%2019c-6.5%200-10.5%205-10.5%2011.5%200%206-2.5%208-4%209.5h29c-1.5-1.5-4-3.5-4-9.5C42.5%2024%2038.5%2019%2032%2019z%22/%3E%3Ccircle%20cx=%2232%22%20cy=%2217.4%22%20r=%221.9%22/%3E%3Cpath%20d=%22M32%2043.2c-1.6%202.2-3.2%203.7-3.2%205.5a3.2%203.2%200%200%200%206.4%200c0-1.8-1.6-3.3-3.2-5.5z%22/%3E%3C/g%3E%3C/svg%3E">
+<meta name="theme-color" content="#0f0c08">
+<meta name="description" content="HoneyBell hides tempting baits for attackers and alerts you the moment one is touched.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=JetBrains+Mono:wght@400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --bg:#14110c; --panel:#1d1912; --line:#322b1d; --text:#f3ead6; --muted:#a39878;
+  --honey:#f5a623; --honey-dim:#7a5314; --alarm:#ff5a4f; --ok:#6fcf8e;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit}
+a{color:var(--honey)}
+:focus-visible{outline:2px solid var(--honey);outline-offset:2px}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.85rem}
+.hidden{display:none!important}
+
+/* auth */
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px}
+.auth-box{width:100%;max-width:380px}
+.auth h1{font-size:2.6rem;font-weight:800;margin:0 0 4px;letter-spacing:-.02em}
+.auth p.tag{color:var(--muted);margin:0 0 28px}
+.field{display:block;margin-bottom:14px}
+.field span{display:block;color:var(--muted);font-size:.9rem;margin-bottom:4px}
+input,select{width:100%;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+input:focus,select:focus{border-color:var(--honey)}
+.btn{background:var(--honey);color:#1a1205;border:0;border-radius:8px;padding:10px 16px;font-weight:600;cursor:pointer}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--alarm);border:1px solid var(--line)}
+.btn.small{padding:5px 10px;font-size:.85rem}
+.btn.full{width:100%}
+.switch{margin-top:16px;color:var(--muted);font-size:.9rem}
+.switch button{background:none;border:0;color:var(--honey);cursor:pointer;padding:0;text-decoration:underline}
+.msg{min-height:1.4em;margin-top:12px;font-size:.9rem}
+.msg.err{color:var(--alarm)} .msg.ok{color:var(--ok)}
+
+/* app shell */
+.shell{display:grid;grid-template-columns:210px 1fr;min-height:100vh}
+nav{border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:4px}
+.brand{font-weight:800;font-size:1.3rem;margin:0 8px 18px;display:flex;align-items:center;gap:8px}
+nav a{padding:9px 10px;border-radius:8px;color:var(--muted);text-decoration:none}
+nav a.on{background:var(--panel);color:var(--text)}
+nav .sp{flex:1}
+nav .who{font-size:.8rem;color:var(--muted);margin:0 10px 8px;word-break:break-all}
+main{padding:28px clamp(16px,4vw,44px);max-width:980px;width:100%}
+h2{font-size:1.7rem;margin:0 0 20px;font-weight:800;letter-spacing:-.01em}
+
+/* the bell */
+#bell{width:30px;height:30px;transform-origin:50% 8%}
+#bell.ring{animation:ring 1.1s ease-in-out}
+@keyframes ring{
+  0%,100%{transform:rotate(0)}15%{transform:rotate(22deg)}30%{transform:rotate(-20deg)}
+  45%{transform:rotate(14deg)}60%{transform:rotate(-10deg)}75%{transform:rotate(5deg)}
+}
+@media (prefers-reduced-motion:reduce){#bell.ring{animation:none;filter:drop-shadow(0 0 6px var(--alarm))}}
+
+/* stats */
+.stats{display:flex;gap:36px;margin-bottom:28px;flex-wrap:wrap}
+.stat b{display:block;font-size:2rem;font-weight:800;line-height:1.1}
+.stat span{color:var(--muted);font-size:.9rem}
+.stat b.alarm{color:var(--alarm)}
+
+/* feed + lists */
+.row{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.new{animation:flash 2.5s ease-out}
+@keyframes flash{from{background:rgba(255,90,79,.18)}to{background:transparent}}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--alarm);margin-top:8px;flex:none}
+.dot.preview{background:var(--honey-dim)} .dot.off{background:var(--muted)} .dot.on{background:var(--ok)}
+.grow{flex:1;min-width:0}
+.grow .t{font-weight:600}
+.grow .m{color:var(--muted);font-size:.88rem;word-break:break-word}
+.badge{font-size:.75rem;border:1px solid var(--line);color:var(--muted);border-radius:99px;padding:1px 8px;margin-left:6px}
+.empty{color:var(--muted);padding:26px 0}
+.link{display:block;margin-top:6px;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 8px;word-break:break-all;color:var(--honey)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+.form-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+.form-row input{flex:2;min-width:160px} .form-row select{flex:1;min-width:130px;width:auto}
+.live{color:var(--ok);font-size:.8rem;margin-left:8px}
+
+@media(max-width:720px){
+  .shell{grid-template-columns:1fr}
+  nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--line);padding:12px}
+  .brand{margin:0 12px 0 4px} nav .sp,nav .who{display:none}
+}
+
+.badge.hi{color:var(--alarm);border-color:var(--alarm)} .badge.md{color:var(--honey);border-color:var(--honey-dim)} .badge.lo{color:var(--ok);border-color:#2f5a3e}
+.row{cursor:pointer}
+.details{margin-top:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:8px;display:grid;gap:3px}
+.details .m{margin:0}
+#map{height:68vh;border-radius:10px;border:1px solid var(--line)}
+#map .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.8) contrast(.9) saturate(.5)}
+.leaflet-popup-content{color:#222;font:14px/1.4 system-ui}
+
+/* landing */
+.land{max-width:1040px;margin:0 auto;padding:22px clamp(16px,4vw,40px) 60px}
+.l-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:clamp(34px,7vw,80px)}
+.l-top .brand{margin:0}
+.l-hero{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(24px,5vw,60px);align-items:center}
+.l-hero h1{font-size:clamp(2.4rem,6vw,4.2rem);line-height:1.02;letter-spacing:-.03em;font-weight:800;margin:0 0 18px}
+.l-hero p{color:var(--muted);font-size:1.1rem;max-width:34em;margin:0 0 26px}
+.l-cta{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.l-cta a.btn{text-decoration:none;display:inline-block}
+.demo{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;position:relative}
+.demo .file{display:flex;gap:12px;align-items:center;padding:12px;border:1px dashed var(--honey-dim);border-radius:10px;margin-bottom:14px}
+.demo .file b{display:block}.demo .file small{color:var(--muted)}
+.demo svg.lb{width:34px;height:34px;transform-origin:50% 8%;flex:none;margin-left:auto}
+.demo svg.lb.ring{animation:ring 1.1s ease-in-out}
+@media (prefers-reduced-motion:reduce){.demo svg.lb.ring{animation:none;filter:drop-shadow(0 0 6px var(--alarm))}}
+.demo .alert{margin-top:16px;border:1px solid var(--alarm);border-radius:10px;padding:12px 14px;font-size:.9rem;display:none;line-height:1.55}
+.demo .alert.show{display:block}
+.demo .hint{color:var(--muted);font-size:.8rem;margin:12px 0 0}
+.l-sec{margin-top:clamp(56px,9vw,100px)}
+.l-sec h2{font-size:1.9rem;margin:0 0 22px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:26px;padding:0;margin:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;border-top:2px solid var(--honey);padding-top:12px}
+.steps li::before{content:counter(s);font-weight:800;color:var(--honey);display:block;font-size:1.4rem}
+.steps b{display:block;margin:2px 0 4px}.steps span,.feat span{color:var(--muted)}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:30px 36px}
+.feat b{display:block;margin-bottom:4px}
+.l-built{color:var(--muted);max-width:46em}
+.l-end{text-align:center;margin-top:clamp(56px,9vw,100px)}
+.l-end h2{font-size:2rem;margin:0 0 18px}
+@media(max-width:760px){.l-hero{grid-template-columns:1fr}}
+pre.link{white-space:pre-wrap;margin:6px 0 0}
+.charts{display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-bottom:30px}
+.ct{color:var(--muted);font-size:.9rem;margin:0 0 10px}
+.cols{display:flex;align-items:flex-end;gap:8px;height:120px}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:.75rem;color:var(--muted)}
+.col i{display:block;width:100%;background:var(--honey);border-radius:4px 4px 0 0;min-height:2px}
+.col i.zero{background:var(--line)}
+.bl{display:grid;grid-template-columns:120px 1fr 28px;gap:8px;align-items:center;font-size:.85rem;margin:7px 0}
+.bl i{display:block;height:8px;background:var(--honey-dim);border-radius:4px}
+.bl span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{color:var(--muted);font-size:.85rem;margin-top:10px}
+
+/* ===== theme v2: warmer palette, serif display, honeycomb texture ===== */
+:root{--bg:#0f0c08;--panel:#17130c;--line:#2b2417;--text:#f6efdc;--muted:#a89c7e;--honey-hi:#ffd25e;--shadow:0 12px 32px rgba(0,0,0,.38)}
+body{background:radial-gradient(900px 520px at 72% -8%,rgba(245,166,35,.11),transparent 62%),var(--bg);-webkit-font-smoothing:antialiased}
+h2,.l-hero h1,.auth h1,.stat b,.brand,.steps li::before,.feat b{font-family:"Fraunces",Georgia,serif;font-optical-sizing:auto}
+.land::before,.auth::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100' viewBox='0 0 56 100'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34L28 66v34' fill='none' stroke='%23f5a623' stroke-opacity='.09'/%3E%3Cpath d='M28 0v34L0 50v34l28 16 28-16V50L28 34' fill='none' stroke='%23f5a623' stroke-opacity='.09'/%3E%3C/svg%3E");
+  -webkit-mask-image:linear-gradient(to bottom,#000,transparent 72%);mask-image:linear-gradient(to bottom,#000,transparent 72%)}
+.brand{font-weight:700;font-size:1.28rem;letter-spacing:-.01em;gap:10px}
+.logo{flex:none;display:block;filter:drop-shadow(0 4px 14px rgba(245,166,35,.28))}
+.logo.push{margin-left:auto}
+#bell,.lb{transform-box:fill-box;transform-origin:50% 0}
+.btn{background:linear-gradient(180deg,var(--honey-hi),var(--honey));box-shadow:0 1px 0 rgba(255,255,255,.4) inset,0 8px 22px rgba(245,166,35,.2);transition:box-shadow .15s}
+.btn.ghost,.btn.danger{box-shadow:none;transition:border-color .15s}
+.btn.ghost:hover,.btn.danger:hover{border-color:var(--honey-dim);filter:none}
+@media (prefers-reduced-motion:no-preference){.btn{transition:transform .15s,box-shadow .15s}.btn:hover{transform:translateY(-1px)}}
+input,select{border-radius:10px}
+nav{background:rgba(23,19,12,.5)}
+nav a{transition:color .15s}
+nav a:hover{color:var(--text)}
+nav a.on{background:linear-gradient(90deg,rgba(245,166,35,.15),transparent);box-shadow:inset 2px 0 0 var(--honey)}
+.card,#feed,.demo,.auth-box{background:linear-gradient(180deg,rgba(255,255,255,.03),transparent),var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.card,#feed{padding:2px 20px}
+.auth-box{padding:34px}
+.auth-logo{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.auth h1{font-size:2.2rem;margin:0}
+.stat b{font-size:2.5rem;font-weight:700}
+h2{font-size:1.9rem}
+.row.new{border-radius:8px}
+.hero-mark{margin-bottom:22px}
+.l-hero h1{font-size:clamp(2.7rem,6.6vw,5rem);line-height:1;letter-spacing:-.025em;font-weight:700}
+.g{background:linear-gradient(180deg,var(--honey-hi),var(--honey) 62%,#c47a0c);-webkit-background-clip:text;background-clip:text;color:transparent}
+.demo{padding:22px;box-shadow:var(--shadow),0 0 70px rgba(245,166,35,.07)}
+.l-sec h2,.l-end h2{font-size:2.2rem;font-weight:700}
+.steps li{border-top:1px solid var(--line);position:relative}
+.steps li::before{font-size:2.4rem;font-weight:700;line-height:1;margin-bottom:6px}
+.feat{padding:22px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.feat b{font-size:1.15rem;font-weight:600}
+.feats{grid-template-columns:repeat(2,1fr);gap:18px}
+@media(max-width:640px){.feats{grid-template-columns:1fr}}
+.live{font-family:"Bricolage Grotesque",system-ui,sans-serif;font-weight:400}
+.l-foot{margin-top:70px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:.85rem;text-align:center}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="hg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd25e"/><stop offset=".55" stop-color="#f5a623"/><stop offset="1" stop-color="#c47a0c"/></linearGradient></defs></svg>
+
+<!-- LANDING -->
+<section id="landing" class="land hidden">
+  <div class="l-top">
+    <div class="brand"><svg class="logo" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56.25 18v28L32 60 7.75 46V18z" fill="url(#hg)" stroke="url(#hg)" stroke-width="4" stroke-linejoin="round"/><g  fill="#17110a"><path d="M32 19c-6.5 0-10.5 5-10.5 11.5 0 6-2.5 8-4 9.5h29c-1.5-1.5-4-3.5-4-9.5C42.5 24 38.5 19 32 19z"/><circle cx="32" cy="17.4" r="1.9"/><path d="M32 43.2c-1.6 2.2-3.2 3.7-3.2 5.5a3.2 3.2 0 0 0 6.4 0c0-1.8-1.6-3.3-3.2-5.5z"/></g></svg>HoneyBell</div>
+    <a class="btn ghost small" href="#/login" style="text-decoration:none">Sign in</a>
+  </div>
+
+  <div class="l-hero">
+    <div>
+      <div class="hero-mark"><svg class="logo" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56.25 18v28L32 60 7.75 46V18z" fill="url(#hg)" stroke="url(#hg)" stroke-width="4" stroke-linejoin="round"/><g  fill="#17110a"><path d="M32 19c-6.5 0-10.5 5-10.5 11.5 0 6-2.5 8-4 9.5h29c-1.5-1.5-4-3.5-4-9.5C42.5 24 38.5 19 32 19z"/><circle cx="32" cy="17.4" r="1.9"/><path d="M32 43.2c-1.6 2.2-3.2 3.7-3.2 5.5a3.2 3.2 0 0 0 6.4 0c0-1.8-1.6-3.3-3.2-5.5z"/></g></svg></div>
+      <h1>Touch the <span class="g">honey</span>,<br>hear the <span class="g">bell</span>.</h1>
+      <p>HoneyBell hides tempting baits for attackers to find: a link in a document, a tracking pixel, a snippet in your website. The moment someone touches one, you get a Telegram alert that says who, from where, and how dangerous.</p>
+      <div class="l-cta">
+        <a class="btn" href="#/login">Get started</a>
+        <span style="color:var(--muted);font-size:.9rem">Free to run on Supabase</span>
+      </div>
+    </div>
+    <div class="demo" aria-live="polite">
+      <div class="file">
+        <span style="font-size:1.8rem" aria-hidden="true">📄</span>
+        <div><b>Q4_Salaries.pdf</b><small>Looks interesting, right?</small></div>
+        <svg class="logo push" width="40" height="40" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56.25 18v28L32 60 7.75 46V18z" fill="url(#hg)" stroke="url(#hg)" stroke-width="4" stroke-linejoin="round"/><g class="lb" fill="#17110a"><path d="M32 19c-6.5 0-10.5 5-10.5 11.5 0 6-2.5 8-4 9.5h29c-1.5-1.5-4-3.5-4-9.5C42.5 24 38.5 19 32 19z"/><circle cx="32" cy="17.4" r="1.9"/><path d="M32 43.2c-1.6 2.2-3.2 3.7-3.2 5.5a3.2 3.2 0 0 0 6.4 0c0-1.8-1.6-3.3-3.2-5.5z"/></g></svg>
+      </div>
+      <button class="btn full" id="demo-btn">Open the file</button>
+      <div class="alert" id="demo-alert">
+        <b>🍯🔔 HoneyBell Alert!</b><br>
+        Someone touched your bait "Q4_Salaries.pdf"<br>
+        <span class="mono">Threat: High (85/100)</span><br>
+        <span class="mono">IP: 203.0.113.45 · Frankfurt, DE</span><br>
+        <span class="mono">Network: datacenter</span><br>
+        <span class="mono">Why: script User-Agent; hosting IP</span>
+      </div>
+      <p class="hint">A simulation with example data. Nothing is sent.</p>
+    </div>
+  </div>
+
+  <div class="l-sec">
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Place a bait</b><span>Create a link, a pixel or a site snippet and put it somewhere an intruder would look.</span></li>
+      <li><b>Someone touches it</b><span>A real visitor has no reason to open it, so any touch is a signal.</span></li>
+      <li><b>The bell rings</b><span>You get a Telegram alert in seconds and the hit appears live on your dashboard.</span></li>
+    </ol>
+  </div>
+
+  <div class="l-sec">
+    <h2>What you learn from every touch</h2>
+    <div class="feats">
+      <div class="feat"><b>Who it was</b><span>IP address, city, network provider, and whether it is a datacenter, VPN or mobile line.</span></div>
+      <div class="feat"><b>How dangerous it is</b><span>A threat score from 0 to 100, with the reasons behind it. Link previews are filtered out.</span></div>
+      <div class="feat"><b>Whether it is a pattern</b><span>When one IP touches several baits, you get an attacker profile with a full timeline.</span></div>
+      <div class="feat"><b>Who copied your site</b><span>A clone detector tells you the moment your site runs on a domain that is not yours.</span></div>
+    </div>
+  </div>
+
+  <div class="l-sec">
+    <h2>Built with</h2>
+    <p class="l-built">Supabase handles accounts, the database, row-level security, live updates and the serverless function that records each hit. Alerts go through a Telegram bot. This page is static HTML, CSS and JavaScript, hosted on GitHub Pages.</p>
+  </div>
+
+  <div class="l-end">
+    <h2>Leave some honey out.</h2>
+    <a class="btn" href="#/login" style="text-decoration:none;display:inline-block">Create your first bait</a>
+    <p class="l-built" style="margin:18px auto 0">Accounts are temporary. An account unused for 24 hours is deleted with all its baits and hits, and every account is removed after 14 days. Each account keeps its latest 300 hits.</p>
+  </div>
+  <div class="l-foot">HoneyBell · built with Supabase and Telegram</div>
+</section>
+
+<!-- AUTH -->
+<section id="auth" class="auth hidden">
+  <div class="auth-box">
+    <div class="auth-logo"><svg class="logo" width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56.25 18v28L32 60 7.75 46V18z" fill="url(#hg)" stroke="url(#hg)" stroke-width="4" stroke-linejoin="round"/><g  fill="#17110a"><path d="M32 19c-6.5 0-10.5 5-10.5 11.5 0 6-2.5 8-4 9.5h29c-1.5-1.5-4-3.5-4-9.5C42.5 24 38.5 19 32 19z"/><circle cx="32" cy="17.4" r="1.9"/><path d="M32 43.2c-1.6 2.2-3.2 3.7-3.2 5.5a3.2 3.2 0 0 0 6.4 0c0-1.8-1.6-3.3-3.2-5.5z"/></g></svg><h1>HoneyBell</h1></div>
+    <p class="tag">Touch the honey, hear the bell.</p>
+    <p class="tag" style="font-size:.85rem;margin-top:-18px">Accounts are temporary: unused ones are deleted after 24 hours, and every account after 14 days.</p>
+    <div id="auth-form">
+      <label class="field"><span>Email</span><input id="email" type="email" autocomplete="email"></label>
+      <label class="field"><span>Password</span><input id="password" type="password" autocomplete="current-password" minlength="8"></label>
+      <div id="captcha" style="margin-bottom:12px"></div>
+      <button class="btn full" id="auth-btn">Sign in</button>
+      <button class="btn ghost full" id="guest-btn" style="margin-top:10px">Try as a guest (no email)</button>
+      <div class="msg" id="auth-msg" role="status"></div>
+      <div class="switch"><a href="#/">← Back to home</a></div>
+      <div class="switch"><span id="switch-text">New here?</span> <button id="switch-btn" type="button">Create an account</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- APP -->
+<div id="app" class="shell hidden">
+  <nav>
+    <div class="brand"><svg class="logo" width="30" height="30" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56.25 18v28L32 60 7.75 46V18z" fill="url(#hg)" stroke="url(#hg)" stroke-width="4" stroke-linejoin="round"/><g id="bell" class="lb" fill="#17110a"><path d="M32 19c-6.5 0-10.5 5-10.5 11.5 0 6-2.5 8-4 9.5h29c-1.5-1.5-4-3.5-4-9.5C42.5 24 38.5 19 32 19z"/><circle cx="32" cy="17.4" r="1.9"/><path d="M32 43.2c-1.6 2.2-3.2 3.7-3.2 5.5a3.2 3.2 0 0 0 6.4 0c0-1.8-1.6-3.3-3.2-5.5z"/></g></svg>HoneyBell</div>
+    <a href="#/dashboard" data-v="dashboard">Dashboard</a>
+    <a href="#/attackers" data-v="attackers">Attackers</a>
+    <a href="#/map" data-v="map">Map</a>
+    <a href="#/tokens" data-v="tokens">Tokens</a>
+    <a href="#/settings" data-v="settings">Settings</a>
+    <div class="sp"></div>
+    <div class="who" id="who"></div>
+    <button class="btn ghost small" id="signout">Sign out</button>
+  </nav>
+  <main id="view"></main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const SUPABASE_URL = "https://ihsxyfseynoyqofygdzz.supabase.co";
+const SUPABASE_KEY = "sb_publishable_TwhbDuq-wqmqRA3mNsQROQ_i56_7YR_"; // publishable key: safe in the browser
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const flag = (cc) => (cc && /^[A-Za-z]{2}$/.test(cc)) ? String.fromCodePoint(...cc.toUpperCase().split("").map(c => 127397 + c.charCodeAt(0))) : "🌍";
+const ago = (d) => {
+  const s = Math.max(0, (Date.now() - new Date(d)) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " h ago";
+  return new Date(d).toLocaleDateString();
+};
+const device = (ua = "") => {
+  const b = /edg\//i.test(ua) ? "Edge" : /chrome|crios/i.test(ua) ? "Chrome" : /firefox|fxios/i.test(ua) ? "Firefox" : /safari/i.test(ua) ? "Safari" : /curl|python|wget|go-http|java|bot|scanner/i.test(ua) ? "Script/Bot" : "Unknown browser";
+  const o = /windows/i.test(ua) ? "Windows" : /android/i.test(ua) ? "Android" : /iphone|ipad|ios/i.test(ua) ? "iOS" : /mac os/i.test(ua) ? "macOS" : /linux/i.test(ua) ? "Linux" : "Unknown OS";
+  return `${b} on ${o}`;
+};
+const baitUrl = (key) => `${SUPABASE_URL}/functions/v1/trigger?k=${key}`;
+const snippetFor = (t) => `<script>
+(function () {
+  var ok = ${JSON.stringify(t.allowed_hosts || [])}.concat(["localhost", "127.0.0.1"]);
+  if (ok.indexOf(location.hostname) === -1) {
+    new Image().src = "${baitUrl(t.token_key)}&d=" + encodeURIComponent(location.hostname);
+  }
+})();
+<\/script>`;
+
+let user = null, channel = null, tokenMap = {};
+
+/* ---------- AUTH ---------- */
+// Optional human check. Fill in a Cloudflare Turnstile SITE key ONLY if you also enable CAPTCHA in Supabase Auth.
+const TURNSTILE_SITE_KEY = "";
+let captchaToken = null, captchaWidget = null;
+function initCaptcha() {
+  if (!TURNSTILE_SITE_KEY) return;
+  const sc = document.createElement("script");
+  sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"; sc.async = true;
+  sc.onload = () => { captchaWidget = turnstile.render("#captcha", { sitekey: TURNSTILE_SITE_KEY, callback: (tk) => { captchaToken = tk; }, "expired-callback": () => { captchaToken = null; } }); };
+  document.head.appendChild(sc);
+}
+const authOptions = () => TURNSTILE_SITE_KEY ? { captchaToken } : {};
+function resetCaptcha() { captchaToken = null; if (captchaWidget !== null && window.turnstile) turnstile.reset(captchaWidget); }
+
+let signupMode = false;
+function setMode(s) {
+  signupMode = s;
+  $("#auth-btn").textContent = s ? "Create account" : "Sign in";
+  $("#switch-text").textContent = s ? "Already have an account?" : "New here?";
+  $("#switch-btn").textContent = s ? "Sign in" : "Create an account";
+  $("#password").autocomplete = s ? "new-password" : "current-password";
+  $("#auth-msg").textContent = "";
+}
+function authMsg(t, ok) { const m = $("#auth-msg"); m.textContent = t; m.className = "msg " + (ok ? "ok" : "err"); }
+$("#switch-btn").onclick = () => setMode(!signupMode);
+$("#auth-btn").onclick = async () => {
+  const email = $("#email").value.trim(), password = $("#password").value;
+  if (!email || password.length < 8) return authMsg("Enter an email and a password of at least 8 characters.");
+  if (TURNSTILE_SITE_KEY && !captchaToken) return authMsg("Please complete the human check first.");
+  $("#auth-btn").disabled = true;
+  const { data, error } = signupMode
+    ? await db.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname, ...authOptions() } })
+    : await db.auth.signInWithPassword({ email, password, options: authOptions() });
+  $("#auth-btn").disabled = false;
+  resetCaptcha();
+  if (error) return authMsg(error.message);
+  if (signupMode && !data.session) authMsg("Account created. Check your email to confirm it, then sign in.", true);
+};
+$("#guest-btn").onclick = async () => {
+  if (TURNSTILE_SITE_KEY && !captchaToken) return authMsg("Please complete the human check first.");
+  $("#guest-btn").disabled = true;
+  const { error } = await db.auth.signInAnonymously({ options: authOptions() });
+  $("#guest-btn").disabled = false; resetCaptcha();
+  if (error) authMsg(error.message);
+};
+initCaptcha();
+$("#password").addEventListener("keydown", (e) => { if (e.key === "Enter") $("#auth-btn").click(); });
+async function deleteAccount() {
+  const { error } = await db.rpc("delete_my_account");
+  if (error) { alert("Could not delete the account: " + error.message); return; }
+  await db.auth.signOut();
+  location.hash = "#/";
+}
+$("#signout").onclick = async () => {
+  if (user?.is_anonymous) {
+    // a guest has no password, so it can never sign back in: leaving means deleting
+    if (!confirm("Guest accounts cannot sign back in, so leaving deletes this account, its baits and all hits. Continue?")) return;
+    await deleteAccount();
+  } else {
+    await db.auth.signOut();
+  }
+};
+
+// heartbeat: lets the server know the account is still in use (unused accounts are purged)
+let hb = null;
+function startHeartbeat() {
+  clearInterval(hb);
+  const ping = () => db.rpc("touch_session");
+  ping(); hb = setInterval(ping, 10 * 60 * 1000);
+}
+
+db.auth.onAuthStateChange((_e, session) => {
+  user = session?.user ?? null;
+  renderPublic();
+  $("#app").classList.toggle("hidden", !user);
+  if (user) {
+    $("#who").textContent = user.email || "Guest account";
+    $("#signout").textContent = user.is_anonymous ? "Leave & delete" : "Sign out";
+    if (location.hash === "#/login") location.hash = "#/dashboard";
+    route(); startRealtime(); startHeartbeat();
+  }
+  else { clearInterval(hb); if (channel) { db.removeChannel(channel); channel = null; } }
+});
+
+/* ---------- ROUTER ---------- */
+const views = { dashboard: viewDashboard, attackers: viewAttackers, map: viewMap, tokens: viewTokens, settings: viewSettings };
+function route() {
+  if (!user) return;
+  const v = (location.hash.replace("#/", "") || "dashboard");
+  const name = views[v] ? v : "dashboard";
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === name));
+  views[name]();
+}
+function renderPublic() {
+  const login = location.hash === "#/login";
+  $("#landing").classList.toggle("hidden", !!user || login);
+  $("#auth").classList.toggle("hidden", !!user || !login);
+}
+addEventListener("hashchange", () => { renderPublic(); route(); });
+
+/* landing demo: a simulation, nothing is sent */
+let demoOn = false;
+$("#demo-btn").onclick = () => {
+  const bell = $(".demo .lb"), alertBox = $("#demo-alert");
+  demoOn = !demoOn;
+  alertBox.classList.toggle("show", demoOn);
+  $("#demo-btn").textContent = demoOn ? "Reset demo" : "Open the file";
+  if (demoOn) { bell.classList.remove("ring"); void bell.getBBox(); bell.classList.add("ring"); }
+};
+
+async function refreshTokens() {
+  const { data } = await db.from("tokens").select("*").order("created_at", { ascending: false });
+  tokenMap = {}; (data || []).forEach(t => tokenMap[t.id] = t);
+  return data || [];
+}
+
+/* ---------- CHARTS ---------- */
+async function buildCharts() {
+  const wrap = el("div", "charts");
+  const since = new Date(Date.now() - 7 * 864e5).toISOString();
+  const { data } = await db.from("hits").select("hit_at,country,token_id").gte("hit_at", since).eq("is_preview", false).limit(1000);
+  const hits = data || [];
+  if (!hits.length) return wrap;
+
+  // hits per day
+  const days = [];
+  for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); days.push({ key: d.toLocaleDateString("en-CA"), label: d.toLocaleDateString("en", { weekday: "short" }), n: 0 }); }
+  hits.forEach(h => { const d = days.find(x => x.key === new Date(h.hit_at).toLocaleDateString("en-CA")); if (d) d.n++; });
+  const max = Math.max(1, ...days.map(d => d.n));
+  const c1 = el("div"); c1.appendChild(el("div", "ct", "Real hits, last 7 days"));
+  const cols = el("div", "cols");
+  days.forEach(d => {
+    const col = el("div", "col"); col.title = `${d.n} hits`;
+    col.appendChild(el("span", null, String(d.n)));
+    const bar = el("i", d.n ? "" : "zero"); bar.style.height = Math.max(2, (d.n / max) * 80) + "%";
+    col.append(bar, el("span", null, d.label)); cols.appendChild(col);
+  });
+  c1.appendChild(cols); wrap.appendChild(c1);
+
+  const top = (title, counts, labelFn) => {
+    const box = el("div"); box.appendChild(el("div", "ct", title));
+    const entries = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    const m = entries[0]?.[1] || 1;
+    entries.forEach(([k, n]) => {
+      const row = el("div", "bl"); const bar = el("i"); bar.style.width = (n / m * 100) + "%";
+      const track = el("span"); track.appendChild(bar);
+      row.append(el("span", null, labelFn(k)), track, el("span", null, String(n))); box.appendChild(row);
+    });
+    return box;
+  };
+  const byCountry = {}, byBait = {};
+  hits.forEach(h => { const c = h.country || "??"; byCountry[c] = (byCountry[c] || 0) + 1; byBait[h.token_id] = (byBait[h.token_id] || 0) + 1; });
+  wrap.appendChild(top("Top countries", byCountry, c => c === "??" ? "🌍 Unknown" : `${flag(c)} ${c}`));
+  wrap.appendChild(top("Most touched baits", byBait, id => tokenMap[id]?.label ?? "Deleted bait"));
+  return wrap;
+}
+
+/* ---------- DASHBOARD ---------- */
+const lvl = (n) => n >= 60 ? ["High", "hi"] : n >= 30 ? ["Medium", "md"] : ["Low", "lo"];
+function hitRow(h, isNew) {
+  const t = tokenMap[h.token_id];
+  const r = el("div", "row" + (isNew ? " new" : "")); r.dataset.id = h.id;
+  r.appendChild(el("span", "dot" + (h.is_preview ? " preview" : "")));
+  const g = el("div", "grow");
+  const title = el("div", "t", t ? t.label : "Unknown bait");
+  if (h.threat_score != null) { const [n, c] = lvl(h.threat_score); title.appendChild(el("span", "badge " + c, `${n} · ${h.threat_score}`)); }
+  if (h.seen_host) title.appendChild(el("span", "badge hi", "clone: " + h.seen_host));
+  if (h.event === "use") title.appendChild(el("span", "badge hi", "credentials used"));
+  else if (h.event === "fetch") title.appendChild(el("span", "badge md", ".env fetched"));
+  if (h.is_preview) title.appendChild(el("span", "badge", "probable link preview"));
+  g.appendChild(title);
+  const place = [h.city, h.country].filter(Boolean).join(", ");
+  g.appendChild(el("div", "m mono", `${h.ip ?? "unknown IP"}  ${flag(h.country)} ${place}`));
+  g.appendChild(el("div", "m", `${device(h.user_agent)}${h.isp ? " · " + h.isp : ""} · ${ago(h.hit_at)}`));
+  const det = el("div", "details hidden");
+  const flags = [h.is_hosting && "datacenter", h.is_proxy && "vpn/proxy", h.is_mobile && "mobile"].filter(Boolean).join(", ");
+  [["Clone domain", h.seen_host], ["Network", [h.isp, h.asn].filter(Boolean).join(" · ")], ["Flags", flags],
+   ["Why", (h.threat_reasons || []).join("; ")], ["User-Agent", h.user_agent], ["Referrer", h.referrer],
+   ["Time", new Date(h.hit_at).toLocaleString()]]
+    .filter(([, v]) => v).forEach(([k, v]) => det.appendChild(el("div", "m mono", `${k}: ${v}`)));
+  g.appendChild(det);
+  r.onclick = () => det.classList.toggle("hidden");
+  r.appendChild(g);
+  return r;
+}
+async function viewDashboard() {
+  const v = $("#view"); v.replaceChildren(el("h2", null, "Dashboard"));
+  const tokens = await refreshTokens();
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const [{ count: total }, { count: recent }, { data: hits }] = await Promise.all([
+    db.from("hits").select("*", { count: "exact", head: true }),
+    db.from("hits").select("*", { count: "exact", head: true }).gte("hit_at", since).eq("is_preview", false),
+    db.from("hits").select("*").order("hit_at", { ascending: false }).limit(50),
+  ]);
+  const stats = el("div", "stats");
+  const mk = (n, l, cls, id) => { const s = el("div", "stat"); const b = el("b", cls, String(n)); if (id) b.id = id; s.append(b, el("span", null, l)); return s; };
+  stats.append(
+    mk(tokens.filter(t => t.active).length, "active baits"),
+    mk(recent ?? 0, "real hits in 24 h", (recent ?? 0) > 0 ? "alarm" : "", "stat-recent"),
+    mk(total ?? 0, "hits in total"),
+  );
+  v.appendChild(stats);
+  v.appendChild(await buildCharts());
+  const head = el("h2", null, "Live feed"); head.style.fontSize = "1.15rem";
+  head.appendChild(el("span", "live", "● listening"));
+  v.appendChild(head);
+  const feed = el("div"); feed.id = "feed";
+  if (!hits?.length) feed.appendChild(el("div", "empty", "No hits yet. Create a bait in Tokens, open its link, and watch it land here."));
+  else hits.forEach(h => feed.appendChild(hitRow(h)));
+  v.appendChild(feed);
+}
+
+function startRealtime() {
+  if (channel) db.removeChannel(channel);
+  channel = db.channel("hits-live")
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "hits" }, async (p) => {
+      if (!tokenMap[p.new.token_id]) await refreshTokens();
+      const bell = $("#bell"); bell.classList.remove("ring"); void bell.getBBox(); bell.classList.add("ring");
+      const feed = $("#feed");
+      if (feed) {
+        feed.querySelector(".empty")?.remove();
+        feed.prepend(hitRow(p.new, true));
+        if (!p.new.is_preview) { const s = $("#stat-recent"); if (s) { s.textContent = String(+s.textContent + 1); s.classList.add("alarm"); } }
+      }
+    })
+    // the server enriches each hit a moment after inserting it, so refresh the row when that update arrives
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "hits" }, (p) => {
+      const old = $(`#feed .row[data-id="${p.new.id}"]`);
+      if (old) old.replaceWith(hitRow(p.new, false));
+    }).subscribe();
+}
+
+/* ---------- ATTACKERS ---------- */
+async function viewAttackers() {
+  const v = $("#view"); v.replaceChildren(el("h2", null, "Attackers"));
+  await refreshTokens();
+  const { data, error } = await db.from("attackers").select("*").order("last_seen", { ascending: false }).limit(100);
+  if (error) { const m = el("div", "msg err", error.message); v.appendChild(m); return; }
+  if (!data?.length) { v.appendChild(el("div", "empty", "No attackers yet. Hits from the same IP are grouped here into one profile.")); return; }
+  const list = el("div", "card"); v.appendChild(list);
+  data.forEach(a => {
+    const r = el("div", "row");
+    r.appendChild(el("span", "dot" + (a.max_score >= 60 ? "" : " preview")));
+    const g = el("div", "grow");
+    const title = el("div", "t mono", String(a.ip));
+    title.appendChild(el("span", "badge " + (a.bait_count >= 2 ? "hi" : ""), a.bait_count + (a.bait_count === 1 ? " bait" : " baits")));
+    if (a.max_score != null) { const [n, c] = lvl(a.max_score); title.appendChild(el("span", "badge " + c, `${n} · ${a.max_score}`)); }
+    g.appendChild(title);
+    g.appendChild(el("div", "m", `${flag(a.country)} ${[a.city, a.country].filter(Boolean).join(", ")} · ${a.isp ?? "unknown network"}`));
+    g.appendChild(el("div", "m", `${a.hit_count} hits · first seen ${ago(a.first_seen)} · last seen ${ago(a.last_seen)}`));
+    const tl = el("div", "details hidden"); g.appendChild(tl);
+    tl.onclick = (e) => e.stopPropagation();
+    let loaded = false;
+    r.onclick = async () => {
+      tl.classList.toggle("hidden");
+      if (loaded) return; loaded = true; tl.textContent = "Loading timeline…";
+      const { data: hs } = await db.from("hits").select("*").eq("ip", a.ip).is("seen_host", null).eq("is_preview", false).order("hit_at", { ascending: true }).limit(200);
+      tl.replaceChildren();
+      (hs || []).forEach(h => tl.appendChild(el("div", "m mono", `${new Date(h.hit_at).toLocaleString()}  ${tokenMap[h.token_id]?.label ?? "Bait"}  (${h.threat_score ?? "?"})`)));
+    };
+    r.appendChild(g); list.appendChild(r);
+  });
+}
+
+/* ---------- MAP ---------- */
+let leafMap = null;
+async function viewMap() {
+  const v = $("#view"); v.replaceChildren(el("h2", null, "Map"));
+  const box = el("div"); box.id = "map"; v.appendChild(box);
+  const legend = el("div", "legend"); v.appendChild(legend);
+  if (leafMap) { leafMap.remove(); leafMap = null; }
+  await refreshTokens();
+  const { data } = await db.from("hits").select("*").not("lat", "is", null).order("hit_at", { ascending: false }).limit(500);
+  leafMap = L.map(box, { worldCopyJump: true }).setView([25, 20], 2);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "© OpenStreetMap contributors" }).addTo(leafMap);
+  const pts = [];
+  (data || []).forEach(h => {
+    const color = h.threat_score >= 60 ? "#ff5a4f" : h.threat_score >= 30 ? "#f5a623" : "#6fcf8e";
+    const m = L.circleMarker([h.lat, h.lng], { radius: 7, color, fillColor: color, fillOpacity: .55, weight: 2 }).addTo(leafMap);
+    const pop = el("div");
+    pop.append(el("b", null, tokenMap[h.token_id]?.label ?? "Bait"), el("br"),
+      document.createTextNode(`${h.ip ?? ""} · ${[h.city, h.country].filter(Boolean).join(", ")}`), el("br"),
+      document.createTextNode(`Threat ${h.threat_score ?? "?"} · ${ago(h.hit_at)}`));
+    m.bindPopup(pop); pts.push([h.lat, h.lng]);
+  });
+  if (pts.length) leafMap.fitBounds(pts, { padding: [40, 40], maxZoom: 6 });
+  legend.textContent = pts.length ? `${pts.length} located hits. Red = high threat, amber = medium, green = low.` : "No located hits yet. Open a bait link from another network and the dot will appear here.";
+}
+
+/* ---------- DOCX BAIT (built in the browser) ---------- */
+const xe = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+async function buildDocx(t) {
+  const url = xe(baitUrl(t.token_key));
+  const ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
+  const para = (text, size, bold) => `<w:p><w:r><w:rPr>${bold ? "<w:b/>" : ""}<w:sz w:val="${size}"/></w:rPr><w:t xml:space="preserve">${xe(text)}</w:t></w:r></w:p>`;
+  // a 1x1 picture linked from our server: Word requests it when the file is opened with editing enabled
+  const pixel = `<w:p><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="9525" cy="9525"/><wp:docPr id="1" name="Picture 1"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="0" name="Picture 1"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:link="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="9525" cy="9525"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  const body = para(t.label, 40, true) + para("Confidential. Internal use only.", 22, false)
+    + para("This document is protected. Click Enable Editing at the top of the window to view its contents.", 22, false) + pixel;
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const zip = new JSZip();
+  const add = (name, data) => zip.file(name, data, { createFolders: false }); // no empty folder entries: stricter readers dislike them
+  add("[Content_Types].xml", head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>');
+  add("_rels/.rels", head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+  add("word/document.xml", head + `<w:document ${ns}><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  add("word/_rels/document.xml.rels", head + `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="${url}" TargetMode="External"/></Relationships>`);
+  return zip.generateAsync({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
+}
+async function downloadDocx(t) {
+  if (typeof JSZip === "undefined") { alert("The file builder did not load. Check your connection and try again."); return; }
+  const blob = await buildDocx(t);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (t.label.replace(/[^\w\- .]+/g, "").trim() || "document") + ".docx";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+
+function saveBlob(blob, name) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// A minimal hand-built PDF. Its OpenAction asks the reader to open our link when the file is opened.
+function buildPdf(t) {
+  const ascii = (v) => String(v).replace(/[^\x20-\x7E]/g, "").replace(/[\\()]/g, "\\$&"); // standard fonts only cover basic Latin
+  const title = ascii(t.label).trim() || "Document";
+  const url = ascii(baitUrl(t.token_key));
+  const lines = [["/F1 24", 72, 760, title], ["/F2 11", 72, 728, "Confidential. Internal use only."], ["/F2 11", 72, 710, "This document is protected. If asked, click Allow to open its contents."]];
+  const stream = lines.map(([f, x, y, txt]) => `BT ${f} Tf ${x} ${y} Td (${txt}) Tj ET`).join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R /OpenAction 5 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 6 0 R /F2 7 0 R >> >> >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+    `<< /Type /Action /S /URI /URI (${url}) >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+  ];
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, "0") + " 00000 n \n").join("")
+    + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Blob([out], { type: "application/pdf" });
+}
+function envButton(t, msg) {
+  const b = el("button", "btn ghost small", "Download .env");
+  b.onclick = async () => {
+    try {
+      const r = await fetch(baitUrl(t.token_key) + "&s=preview"); // preview never records a hit
+      if (!r.ok || !(r.headers.get("content-type") || "").includes("text/plain")) throw new Error("the bait is paused or unavailable");
+      saveBlob(await r.blob(), ".env");
+    } catch (e) { msg.textContent = "Could not download the file: " + e.message; msg.className = "msg err"; }
+  };
+  return b;
+}
+const FILE_BAITS = {
+  docx: { hint: "Word bait. Rings when opened in Word after Enable Editing.", download: downloadDocx },
+  pdf: { hint: "PDF bait. Rings only if the reader allows the link to open (Adobe Reader asks first).",
+         download: (t) => saveBlob(buildPdf(t), (t.label.replace(/[^\w\- .]+/g, "").trim() || "document") + ".pdf") },
+};
+const FILE_NOTES = {
+  env_file: "Serves a realistic fake .env when its link is opened. A scanner fetching it is routine and rated Medium. Someone calling the fake API URL inside it is rated High.",
+  docx: "Rings when the file is opened in Word and Enable Editing is pressed. It does not fire in Protected View, in browsers, or in most previewers.",
+  pdf: "Weaker than DOCX. Adobe Reader shows a prompt first; browsers and phone viewers usually do nothing. A browser tab may open if the link is allowed.",
+};
+
+/* ---------- TOKENS ---------- */
+async function viewTokens() {
+  const v = $("#view"); v.replaceChildren(el("h2", null, "Tokens"));
+  const form = el("div", "form-row");
+  const label = el("input"); label.placeholder = "Label, e.g. Q4_Salaries"; label.maxLength = 100; label.setAttribute("aria-label", "Label");
+  const type = el("select"); type.setAttribute("aria-label", "Type");
+  [["web_link", "Web link"], ["pixel", "Tracking pixel"], ["clone_detector", "Clone detector"], ["docx", "Word document (.docx)"], ["pdf", "PDF document (.pdf)"], ["env_file", "Fake .env file"]].forEach(([val, txt]) => { const o = el("option", null, txt); o.value = val; type.appendChild(o); });
+  const add = el("button", "btn", "Create bait");
+  const domains = el("input", "hidden"); domains.placeholder = "Your domains, comma-separated (e.g. you.github.io)"; domains.setAttribute("aria-label", "Your domains");
+  type.onchange = () => { domains.classList.toggle("hidden", type.value !== "clone_detector"); note.textContent = FILE_NOTES[type.value] || ""; note.classList.toggle("hidden", !FILE_NOTES[type.value]); };
+  form.append(label, type, domains, add);
+  const msg = el("div", "msg"); msg.setAttribute("role", "status");
+  const note = el("div", "m hidden", "Rings when the file is opened in Word and Enable Editing is pressed. It does not fire in Protected View, in browsers, or in most previewers."); note.style.margin = "-10px 0 18px";
+  v.append(form, note, msg);
+  const list = el("div", "card"); v.appendChild(list);
+
+  async function load() {
+    const tokens = await refreshTokens();
+    list.replaceChildren();
+    if (!tokens.length) return list.appendChild(el("div", "empty", "No baits yet. Give one a tempting name and create it."));
+    tokens.forEach(t => {
+      const r = el("div", "row");
+      r.appendChild(el("span", "dot " + (t.active ? "on" : "off")));
+      const g = el("div", "grow");
+      const title = el("div", "t", t.label); title.appendChild(el("span", "badge", t.type)); if (!t.active) title.appendChild(el("span", "badge", "paused"));
+      g.appendChild(title);
+      g.appendChild(el("div", "m", "Created " + ago(t.created_at)));
+      const bait = t.type === "clone_detector" ? snippetFor(t) : baitUrl(t.token_key);
+      if (FILE_BAITS[t.type]) g.appendChild(el("div", "m", FILE_BAITS[t.type].hint));
+      else g.appendChild(el(t.type === "clone_detector" ? "pre" : "code", "link mono", bait));
+      if (t.type === "env_file") g.appendChild(el("div", "m", "Serves a fake .env at this link. Put the link behind /.env on your own site, or plant the downloaded file somewhere tempting. Never commit the file to GitHub."));
+      r.appendChild(g);
+      const a = el("div", "acts");
+      const copy = el("button", "btn ghost small", t.type === "clone_detector" ? "Copy snippet" : "Copy link");
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(bait); copy.textContent = "Copied"; setTimeout(() => copy.textContent = t.type === "clone_detector" ? "Copy snippet" : "Copy link", 1400); } catch { msg.textContent = "Copy failed. Select the link and copy it manually."; msg.className = "msg err"; } };
+      const tog = el("button", "btn ghost small", t.active ? "Pause" : "Resume");
+      tog.onclick = async () => { await db.from("tokens").update({ active: !t.active }).eq("id", t.id); load(); };
+      const del = el("button", "btn danger small", "Delete");
+      del.onclick = async () => { if (confirm(`Delete "${t.label}" and all its hits?`)) { await db.from("tokens").delete().eq("id", t.id); load(); } };
+      if (FILE_BAITS[t.type]) { copy.textContent = "Download ." + t.type; copy.onclick = () => FILE_BAITS[t.type].download(t); }
+      a.append(copy, ...(t.type === "env_file" ? [envButton(t, msg)] : []), tog, del); r.appendChild(a); list.appendChild(r);
+    });
+  }
+  add.onclick = async () => {
+    const l = label.value.trim();
+    if (!l) { msg.textContent = "Give the bait a label first."; msg.className = "msg err"; return; }
+    const row = { user_id: user.id, label: l, type: type.value };
+    if (type.value === "clone_detector") {
+      row.allowed_hosts = domains.value.split(",").map(d => d.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "")).filter(Boolean);
+      if (!row.allowed_hosts.length) { msg.textContent = "Add at least one of your own domains so visits to it are ignored."; msg.className = "msg err"; return; }
+    }
+    const { error } = await db.from("tokens").insert(row);
+    if (error) { msg.textContent = error.message; msg.className = "msg err"; return; }
+    label.value = ""; domains.value = ""; msg.textContent = "Bait created. Copy its link and place it somewhere tempting."; msg.className = "msg ok"; load();
+  };
+  load();
+}
+
+/* ---------- SETTINGS ---------- */
+const BOT_USERNAME = "HoneyBell_Alert_bot"; // your bot's username without @, e.g. HoneyBell_Alert_bot
+let settingsPoll = null;
+async function viewSettings() {
+  clearInterval(settingsPoll);
+  const v = $("#view"); v.replaceChildren(el("h2", null, "Settings"));
+  const { data } = await db.from("alert_settings").select("*").eq("user_id", user.id).maybeSingle();
+  const box = el("div"); box.style.maxWidth = "440px";
+
+  // Telegram connection
+  box.appendChild(el("div", "t", "Telegram alerts"));
+  const status = el("div", "m"); status.style.margin = "4px 0 12px";
+  const connect = el("button", "btn", "Connect Telegram");
+  const disc = el("button", "btn ghost small", "Disconnect");
+  const tmsg = el("div", "msg"); tmsg.setAttribute("role", "status");
+  const show = (connected) => {
+    status.textContent = connected ? "Connected ✅ Alerts are sent to your Telegram." : "Not connected. Alerts cannot reach you yet.";
+    connect.classList.toggle("hidden", connected); disc.classList.toggle("hidden", !connected);
+  };
+  show(!!data?.telegram_chat_id);
+
+  connect.onclick = async () => {
+    if (BOT_USERNAME.startsWith("YOUR_")) { tmsg.textContent = "Set BOT_USERNAME in index.html to your bot's username first."; tmsg.className = "msg err"; return; }
+    const { data: code, error } = await db.rpc("create_telegram_link");
+    if (error) { tmsg.textContent = error.message; tmsg.className = "msg err"; return; }
+    window.open(`https://t.me/${BOT_USERNAME}?start=${code}`, "_blank", "noopener");
+    tmsg.textContent = "Press Start in Telegram. This page updates by itself once you are connected."; tmsg.className = "msg";
+    clearInterval(settingsPoll);
+    const until = Date.now() + 10 * 60e3;
+    settingsPoll = setInterval(async () => {
+      if (!box.isConnected || Date.now() > until) return clearInterval(settingsPoll);
+      const { data: s } = await db.from("alert_settings").select("telegram_chat_id").eq("user_id", user.id).maybeSingle();
+      if (s?.telegram_chat_id) { clearInterval(settingsPoll); show(true); tmsg.textContent = "Connected. You will get alerts on Telegram."; tmsg.className = "msg ok"; }
+    }, 3000);
+  };
+  disc.onclick = async () => {
+    const { error } = await db.from("alert_settings").update({ telegram_chat_id: null }).eq("user_id", user.id);
+    if (error) { tmsg.textContent = error.message; tmsg.className = "msg err"; return; }
+    show(false); tmsg.textContent = "Disconnected."; tmsg.className = "msg";
+  };
+  const trow = el("div", "acts"); trow.append(connect, disc);
+  box.append(status, trow, tmsg);
+
+  // Cooldown
+  const f2 = el("label", "field"); f2.style.marginTop = "26px";
+  f2.appendChild(el("span", null, "Alert cooldown (minutes, 0 = alert on every hit)"));
+  const cd = el("input"); cd.type = "number"; cd.min = 0; cd.max = 1440; cd.value = data?.cooldown_minutes ?? 5; f2.appendChild(cd);
+  const save = el("button", "btn", "Save settings");
+  const msg = el("div", "msg"); msg.setAttribute("role", "status");
+  save.onclick = async () => {
+    const c = Math.min(1440, Math.max(0, parseInt(cd.value, 10) || 0));
+    const { error } = await db.from("alert_settings").upsert({ user_id: user.id, cooldown_minutes: c, updated_at: new Date().toISOString() });
+    msg.textContent = error ? error.message : "Settings saved."; msg.className = "msg " + (error ? "err" : "ok");
+  };
+  const danger = el("div"); danger.style.marginTop = "40px";
+  danger.append(el("div", "t", "Your data"),
+    el("div", "m", "Unused accounts are deleted after 24 hours and every account after 14 days. Each account keeps its latest 300 hits."));
+  const delBtn = el("button", "btn danger small", "Delete my account now"); delBtn.style.marginTop = "12px";
+  delBtn.onclick = async () => {
+    if (confirm("This permanently deletes your account, all your baits and every recorded hit. Your baits will stop working. Continue?")) await deleteAccount();
+  };
+  danger.appendChild(delBtn);
+  box.append(f2, save, msg, danger); v.appendChild(box);
+}
+</script>
+</body>
+</html>
