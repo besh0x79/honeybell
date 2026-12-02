@@ -330,7 +330,7 @@ let user = null, channel = null, tokenMap = {};
 
 /* ---------- AUTH ---------- */
 // Optional human check. Fill in a Cloudflare Turnstile SITE key ONLY if you also enable CAPTCHA in Supabase Auth.
-const TURNSTILE_SITE_KEY = "";
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGcXZGyow9O30Myz";
 let captchaToken = null, captchaWidget = null;
 function initCaptcha() {
   if (!TURNSTILE_SITE_KEY) return;
